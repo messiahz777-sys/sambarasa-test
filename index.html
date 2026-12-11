@@ -275,10 +275,22 @@ $('startBtn').addEventListener('click', async () => {
   audio(); snd.moktak();
   $('startBtn').disabled = true;
   try {
-    if (!landmarker) await loadModel();
     await startCam();
   } catch (e) {
-    $('loadMsg').textContent = '카메라를 켤 수 없어요. 카메라 권한을 허용했는지 확인해 주세요. (' + (e.message || e) + ')';
+    const hint = {
+      NotAllowedError: '카메라 권한이 막혀 있어요. 주소창 왼쪽 자물쇠(또는 설정)에서 카메라를 "허용"으로 바꾸고 새로고침해 주세요. 폰 설정에서 크롬·사파리의 카메라 권한도 확인해 주세요.',
+      NotReadableError: '다른 앱이 카메라를 쓰고 있어요. 카메라를 쓰는 다른 앱을 닫고 다시 시도해 주세요.',
+      NotFoundError: '카메라를 찾지 못했어요.',
+      OverconstrainedError: '카메라 설정이 맞지 않아요.',
+      TypeError: '이 브라우저에서는 카메라를 쓸 수 없어요. 카톡 안의 브라우저라면 "다른 브라우저로 열기"를 눌러 주세요.'
+    }[e.name] || '카메라를 켤 수 없어요.';
+    $('loadMsg').textContent = `[카메라] ${hint} (${e.name}: ${e.message})`;
+    $('startBtn').disabled = false; return;
+  }
+  try {
+    if (!landmarker) await loadModel();
+  } catch (e) {
+    $('loadMsg').textContent = `[인식 엔진] 엔진을 불러오지 못했어요. 와이파이 연결을 확인하고 새로고침해 주세요. (${e.name}: ${e.message})`;
     $('startBtn').disabled = false; return;
   }
   $('loadMsg').textContent = '';
