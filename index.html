@@ -30,7 +30,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #goal{font-size:26px;color:var(--dim)}
 #runmsg{font-size:20px;min-height:34px;margin-top:16px}
 #runcam{display:none;margin:16px auto 0;max-width:260px}
-#dbg{display:none;text-align:left;font-size:13px;color:var(--dim);margin-top:16px}
+#dbgPanel{display:none;text-align:left;font-size:13px;color:var(--dim);margin-top:16px}
 #graph{width:100%;height:140px;background:#111;border-radius:8px;display:block}
 .sum{font-size:22px;line-height:2}
 .sum b{color:var(--gold)}
@@ -105,7 +105,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <button class="ghost" id="endBtn">여기서 마치기</button>
   <button class="ghost" id="camBtn">카메라 화면 보기</button>
   <button class="ghost" id="dbgBtn">테스트 정보 보기</button>
-  <div id="dbg">
+  <div id="dbgPanel">
     <canvas id="graph"></canvas>
     <div id="dbgText"></div>
   </div>
@@ -241,7 +241,7 @@ function loop() {
   if (S.mode === 'setup') drawSetup(lm);
   if (S.mode === 'calib') S.y != null && S.calib.push(S.y);
   if (S.mode === 'run') step(now / 1000);
-  if (S.mode === 'run' && $('dbg').style.display === 'block') drawGraph();
+  if (S.mode === 'run' && $('dbgPanel').style.display === 'block') drawGraph();
 }
 
 function drawSetup(lm) {
@@ -403,7 +403,7 @@ function resume() { S.paused = false; S.autoPaused = false; S.phase = 'up'; $('p
 $('pauseBtn').addEventListener('click', () => { if (S.paused) resume(); else { pause(false); $('runmsg').textContent = '일시정지했어요'; } });
 $('endBtn').addEventListener('click', finish);
 $('camBtn').addEventListener('click', () => { const c = $('runcam'), on = c.style.display !== 'block'; c.style.display = on ? 'block' : 'none'; $('camBtn').textContent = on ? '카메라 화면 숨기기' : '카메라 화면 보기'; });
-$('dbgBtn').addEventListener('click', () => { const d = $('dbg'), on = d.style.display !== 'block'; d.style.display = on ? 'block' : 'none'; $('dbgBtn').textContent = on ? '테스트 정보 숨기기' : '테스트 정보 보기'; });
+$('dbgBtn').addEventListener('click', () => { const d = $('dbgPanel'), on = d.style.display !== 'block'; d.style.display = on ? 'block' : 'none'; $('dbgBtn').textContent = on ? '테스트 정보 숨기기' : '테스트 정보 보기'; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'run') { pause(false); $('runmsg').textContent = '화면을 벗어나 잠시 멈췄어요'; } });
 
 function drawGraph() {
