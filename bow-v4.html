@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>삼바라사 절 인식 시제품</title>
+<style>
+:root{--bg:#0b0b0d;--ink:#f3ecdc;--gold:#e9c46a;--dim:#8a8172;--line:#2a2722;--red:#e07a5f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 "Noto Sans KR",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+section{display:none;min-height:100dvh;padding:24px 18px 40px;max-width:640px;margin:0 auto}
+section.on{display:block}
+h1{font-size:30px;line-height:1.2;margin:8px 0 6px;color:var(--gold)}
+h2{font-size:22px;margin:22px 0 10px}
+p{margin:6px 0}
+.small{font-size:15px;color:var(--dim)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.pick{flex:1 1 30%;min-height:64px;border:2px solid var(--line);background:#16140f;color:var(--ink);font-size:20px;border-radius:14px;cursor:pointer}
+.pick.sel{border-color:var(--gold);color:var(--gold);background:#221d12}
+.big{display:block;width:100%;min-height:72px;margin-top:22px;border:0;border-radius:16px;background:var(--gold);color:#1a1406;font-size:24px;font-weight:700;cursor:pointer}
+.ghost{display:block;width:100%;min-height:56px;margin-top:12px;border:2px solid var(--line);border-radius:14px;background:transparent;color:var(--ink);font-size:18px;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tip{background:#16140f;border-left:4px solid var(--gold);padding:12px 14px;border-radius:8px;margin:14px 0;font-size:16px}
+.cam{position:relative;width:100%;aspect-ratio:3/4;background:#000;border-radius:14px;overflow:hidden;margin-top:12px}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#status{font-size:20px;margin-top:12px;min-height:32px}
+.ok{color:#9be29b}.bad{color:var(--red)}
+#run{text-align:center;padding-top:10vh}
+#count{font-size:min(38vw,200px);line-height:1;color:var(--gold);font-weight:700;margin:10px 0}
+#goal{font-size:26px;color:var(--dim)}
+#runmsg{font-size:20px;min-height:34px;margin-top:16px}
+#runcam{display:none;margin:16px auto 0;max-width:260px}
+#dbgPanel{display:none;text-align:left;font-size:13px;color:var(--dim);margin-top:16px}
+#graph{width:100%;height:140px;background:#111;border-radius:8px;display:block}
+.sum{font-size:22px;line-height:2}
+.sum b{color:var(--gold)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<section id="home" class="on">
+  <h1>삼바라사 절 인식 시제품</h1>
+  <p style="text-align:center;font-size:20px;color:#e9c46a;margin:4px 0 12px">● 버전 4 ●</p>
+  <p class="small">폰 카메라로 큰절 횟수를 세는 테스트 페이지예요. 영상은 이 기기 안에서만 처리되고 어디로도 보내지 않아요.</p>
+
+  <h2>폰을 어디에 두셨나요?</h2>
+  <div class="row" id="placeRow">
+    <button class="pick sel" data-v="front">정면<br><span class="small">1.5~2m 앞, 세로</span></button>
+    <button class="pick" data-v="side">측면<br><span class="small">1.2~1.5m 옆, 가로</span></button>
+  </div>
+
+  <h2>몇 배 하시겠어요?</h2>
+  <div class="row" id="goalRow">
+    <button class="pick" data-v="3">삼배</button>
+    <button class="pick" data-v="21">21배</button>
+    <button class="pick sel" data-v="108">108배</button>
+  </div>
+
+  <h2>숫자를 소리로 읽어 드릴까요?</h2>
+  <div class="row" id="voiceRow">
+    <button class="pick sel" data-v="0">목탁 소리만</button>
+    <button class="pick" data-v="1">숫자도 읽기</button>
+  </div>
+
+  <div class="tip" id="placeTip">폰을 무릎~허리 높이(40~80cm)에 세로로 세우고, 살짝 아래를 보게 해 주세요. 서 있을 때 머리부터 엎드렸을 때 좌복까지 화면에 들어와야 해요. 창문을 등지면 인식이 어려워요.</div>
+
+  <div class="tip" id="inapp" style="display:none;border-color:var(--red)">
+    <b>카톡(앱) 안에서 열려 있어요.</b> 여기서는 카메라가 켜지지 않을 수 있어요.
+    <button class="big" id="extBtn">크롬·사파리로 열기</button>
+    <p class="small" id="extHelp"></p>
+  </div>
+
+  <button class="big" id="startBtn">카메라 켜고 시작하기</button>
+  <p class="small" id="loadMsg"></p>
+  <div id="errBox" style="display:none">
+    <button class="big" id="timerBtn">카메라 없이 목탁 소리에 맞춰 하기</button>
+  </div>
+</section>
+
+<section id="perm">
+  <h1>카메라 허용 안내</h1>
+  <div class="tip" style="font-size:20px">곧 화면에 <b>카메라 허용 창</b>이 떠요.<br><br>
+  👉 <b>"허용"</b> 또는 <b>"사이트를 사용하는 동안 허용"</b>을 눌러 주세요.<br>
+  ❌ "차단"이나 "허용 안 함"은 누르지 마세요.</div>
+  <p class="small">절 횟수를 세기 위해서만 카메라를 써요. 영상은 이 기기 밖으로 나가지 않고 저장되지도 않아요.</p>
+  <button class="big" id="permOk">알겠어요, 허용할게요</button>
+  <button class="ghost" id="permBack">돌아가기</button>
+</section>
+
+<section id="setup">
+  <h1>자리 맞추기</h1>
+  <div class="cam"><video id="video" playsinline muted></video><canvas id="overlay"></canvas></div>
+  <div id="status">몸을 찾는 중이에요…</div>
+  <button class="big" id="calibBtn">시범으로 한 번 절하기</button>
+  <button class="ghost" id="skipBtn" style="display:none">시범 없이 바로 시작</button>
+  <p class="small">시범 1배로 키와 방 구조를 익힌 다음 시작해요. (꼭 필요해요)</p>
+</section>
+
+<section id="run">
+  <div id="goal">0 / 108</div>
+  <div id="count">0</div>
+  <div id="runmsg">합장하고 시작하세요</div>
+  <div class="cam" id="runcam"><video id="video2" playsinline muted></video></div>
+  <button class="ghost" id="pauseBtn">일시정지</button>
+  <button class="ghost" id="endBtn">여기서 마치기</button>
+  <button class="ghost" id="camBtn">카메라 화면 보기</button>
+  <button class="ghost" id="dbgBtn">테스트 정보 보기</button>
+  <div id="dbgPanel">
+    <canvas id="graph"></canvas>
+    <div id="dbgText"></div>
+  </div>
+</section>
+
+<section id="done">
+  <h1>회향</h1>
+  <div class="sum" id="sum"></div>
+  <button class="big" id="copyBtn">테스트 기록 복사하기</button>
+  <p class="small" id="copyMsg">복사한 기록을 Claude에게 붙여 넣어 주시면 인식 기준을 다듬을 수 있어요.</p>
+  <button class="ghost" id="againBtn">처음으로</button>
+</section>
+
+<script type="module">
+{
+const $ = id => document.getElementById(id);
+const show = id => { for (const s of document.querySelectorAll('section')) s.classList.toggle('on', s.id === id); };
+
+// ---- 선택값 ----
+const opt = { place: 'front', goal: 108, voice: false };
+function bindPick(rowId, fn) {
+  const row = $(rowId);
+  row.addEventListener('click', e => {
+    const b = e.target.closest('.pick'); if (!b) return;
+    for (const x of row.children) x.classList.toggle('sel', x === b);
+    fn(b.dataset.v);
+  });
+}
+const tips = {
+  front: '폰을 무릎~허리 높이(40~80cm)에 세로로 세우고, 살짝 아래를 보게 해 주세요. 서 있을 때 머리부터 엎드렸을 때 좌복까지 화면에 들어와야 해요. 창문을 등지면 인식이 어려워요.',
+  side: '폰을 좌복 옆 1.2~1.5m에 가로로 세워 주세요. 옆모습 전체가 화면에 들어와야 해요. 창문을 등지면 인식이 어려워요.'
+};
+bindPick('placeRow', v => { opt.place = v; $('placeTip').textContent = tips[v]; });
+bindPick('goalRow', v => opt.goal = +v);
+bindPick('voiceRow', v => opt.voice = v === '1');
+
+// ---- 소리 (절에서 익숙한 소리만) ----
+let ac;
+function audio() { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; }
+function tone(freqs, dur, gain, type = 'sine') {
+  const a = audio(), t = a.currentTime, g = a.createGain();
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.connect(a.destination);
+  for (const f of freqs) { const o = a.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.connect(g); o.start(t); o.stop(t + dur); }
+}
+function noise(dur, gain, hp) {
+  const a = audio(), t = a.currentTime, len = Math.floor(a.sampleRate * dur);
+  const buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3;
+  const s = a.createBufferSource(); s.buffer = buf;
+  const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp;
+  const g = a.createGain(); g.gain.value = gain;
+  s.connect(f); f.connect(g); g.connect(a.destination); s.start(t);
+}
+// 법당 울림(잔향): 한 번 만들어 모든 소리에 살짝 섞음
+let verb;
+function reverb() {
+  const a = audio();
+  if (verb) return verb;
+  const len = Math.floor(a.sampleRate * 2.2), ir = a.createBuffer(2, len, a.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2.5; }
+  const cv = a.createConvolver(); cv.buffer = ir;
+  const wet = a.createGain(); wet.gain.value = 0.35;
+  cv.connect(wet); wet.connect(a.destination);
+  return verb = cv;
+}
+// 여러 배음이 각자 다른 길이로 사라지는 '울림 있는' 소리
+function strike(parts, vol, attack = 0.004) {
+  const a = audio(), t = a.currentTime, out = a.createGain();
+  out.gain.value = vol; out.connect(a.destination); out.connect(reverb());
+  for (const [f, amp, dec] of parts) {
+    const o = a.createOscillator(), g = a.createGain();
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(amp, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dec + 0.05);
+  }
+}
+const snd = {
+  // 나무 목탁: 낮고 둥근 '똑' + 짧은 나무 울림
+  moktak: () => { strike([[420, 1, 0.35], [1010, 0.45, 0.22], [1650, 0.18, 0.12], [2600, 0.06, 0.06]], 0.55, 0.002); },
+  // 경쇠: 부드럽게 시작해 맑게 오래 울림 (두 음이 살짝 어긋나 일렁이는 울림)
+  gyeong: () => strike([[1320, 0.5, 3.5], [1324, 0.4, 3.5], [3560, 0.15, 2.0], [6100, 0.04, 1.0]], 0.22, 0.015),
+  // 범종: 아주 낮고 길게
+  bell: () => strike([[82, 1, 7], [83.2, 0.7, 7], [165, 0.5, 5], [228, 0.25, 4], [330, 0.12, 3]], 0.6, 0.03),
+  // 죽비: 대나무가 맞부딪히는 짧은 소리
+  jukbi: () => [0, 420, 840].forEach(ms => setTimeout(() => { strike([[900, 0.6, 0.08], [1900, 0.3, 0.05]], 0.5, 0.001); noise(0.04, 0.35, 2500); }, ms)),
+  low: () => strike([[220, 0.8, 0.5], [330, 0.3, 0.3]], 0.35, 0.01)
+};
+function say(text) {
+  try {
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 0.95;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch (e) {}
+}
+const KOR = n => {
+  const d = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
+  const h = Math.floor(n / 100), t = Math.floor(n % 100 / 10), o = n % 10;
+  return (h ? (h > 1 ? d[h] : '') + '백' : '') + (t ? (t > 1 ? d[t] : '') + '십' : '') + d[o];
+};
+
+// ---- 자세 인식 ----
+let landmarker, video = $('video'), stream;
+async function loadModel() {
+  $('loadMsg').textContent = '인식 엔진을 불러오는 중이에요… (처음 한 번은 10초 정도 걸려요)';
+  const { PoseLandmarker, FilesetResolver } = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const fs = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  // 같은 저장소에 올린 모델 파일을 먼저 쓰고, 없으면 구글 서버에서 받음
+  const paths = ['./pose_landmarker_lite.task', 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'];
+  let lastErr;
+  for (const modelAssetPath of paths) {
+    try { const r = await fetch(modelAssetPath, { method: 'HEAD' }); if (!r.ok) throw new Error('모델 파일 없음 ' + r.status + ' ' + modelAssetPath); }
+    catch (e) { lastErr = e; continue; }
+    for (const delegate of ['GPU', 'CPU']) {
+      try {
+        landmarker = await PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath, delegate }, runningMode: 'VIDEO', numPoses: 1 });
+        engineInfo = `${delegate} · ${modelAssetPath.startsWith('.') ? '저장소 모델' : '구글 모델'}`;
+        return;
+      } catch (e) { lastErr = e; }
+    }
+  }
+  throw lastErr || new Error('엔진 생성 실패');
+}
+let engineInfo = '';
+async function startCam() {
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+  video.srcObject = stream; await video.play();
+  $('video2').srcObject = stream; $('video2').play().catch(() => {});
+}
+
+// 몸 높이 신호: 코·양어깨 중 보이는 점의 평균 세로 위치 (0=화면 위, 1=화면 아래)
+function signal(lm) {
+  if (!lm) return null;
+  const pts = [0, 11, 12].map(i => lm[i]).filter(p => p && (p.visibility ?? 1) > 0.5);
+  if (!pts.length) return null;
+  return pts.reduce((s, p) => s + p.y, 0) / pts.length;
+}
+function hipSig(lm) {
+  if (!lm) return null;
+  const pts = [23, 24].map(i => lm[i]).filter(p => p && (p.visibility ?? 1) > 0.5);
+  return pts.length ? pts.reduce((s, p) => s + p.y, 0) / pts.length : null;
+}
+const fullBody = lm => lm && [0, 11, 12, 23, 24].every(i => (lm[i]?.visibility ?? 0) > 0.5);
+
+// ---- 상태 ----
+const S = {
+  mode: 'idle', top: 0.3, bottom: 0.75, calibrated: false,
+  y: null, lastY: null, phase: 'up', bowStart: 0, reachedDown: false,
+  count: 0, bows: [], startT: 0, lostSince: 0, lostTotal: 0, paused: false,
+  hist: [], calib: [], calibHip: [], tooFast: 0, lastSeen: 0, hipY: null, hipStand: null, noKneel: 0, shallow: 0, uncertain: 0, kneeled: false, headBelowHip: false, hipSeen: false
+};
+const MIN_BOW = 2.5;
+const KNEEL_DROP = 0.12; // 서 있을 때보다 엉덩이가 화면 높이의 12% 이상 내려가야 '무릎 꿇음' // 초. 이보다 빠른 동작은 세지 않음
+const upT = () => S.top + (S.bottom - S.top) * 0.35;
+const downT = () => S.top + (S.bottom - S.top) * 0.65;
+const deepT = () => S.top + (S.bottom - S.top) * 0.85; // 시범 절의 가장 낮은 자세에 거의 닿아야 함
+const HOLD_MIN = 0.4; // 엎드린 자세를 최소 0.4초 유지
+
+let lastTs = -1, ctx = $('overlay').getContext('2d');
+function loop() {
+  requestAnimationFrame(loop);
+  if (!landmarker || video.readyState < 2) return;
+  const now = performance.now();
+  if (now - lastTs < 100) return; // 초당 약 10회만 분석 (배터리 절약)
+  lastTs = now;
+  const r = landmarker.detectForVideo(video, now);
+  const lm = r.landmarks?.[0];
+  S.y = signal(lm); S.hipY = hipSig(lm);
+  if (S.mode === 'setup') drawSetup(lm);
+  if (S.mode === 'calib' && S.y != null) { S.calib.push(S.y); S.calibHip.push(S.hipY); }
+  if (S.mode === 'run') step(now / 1000);
+  if (S.mode === 'run' && $('dbgPanel').style.display === 'block') drawGraph();
+}
+
+function drawSetup(lm) {
+  const c = $('overlay'); c.width = c.clientWidth; c.height = c.clientHeight;
+  ctx.clearRect(0, 0, c.width, c.height);
+  if (lm) {
+    ctx.fillStyle = '#e9c46a';
+    for (const p of lm) if ((p.visibility ?? 1) > 0.5) { ctx.beginPath(); ctx.arc(p.x * c.width, p.y * c.height, 5, 0, 7); ctx.fill(); }
+  }
+  const st = $('status');
+  if (!lm) { st.textContent = '몸이 보이지 않아요. 화면 안으로 들어와 주세요.'; st.className = 'bad'; }
+  else if (!fullBody(lm)) { st.textContent = '머리와 허리까지 다 보이게 폰을 조금 뒤로 옮겨 주세요.'; st.className = 'bad'; }
+  else { st.textContent = '좋아요. 몸 전체가 잘 보여요.'; st.className = 'ok'; }
+}
+
+function step(t) {
+  const y = S.y;
+  // 시야 이탈 처리
+  if (y == null) {
+    if (!S.lostSince) S.lostSince = t;
+    const lost = t - S.lostSince;
+    // 엎드린 동안 잠깐 안 보이는 건 '아래'로 간주
+    const hipStanding = S.hipY != null && S.hipStand != null && S.hipY < S.hipStand + 0.05;
+    if (S.phase !== 'up' && hipStanding && S.reachedDown) { S.rescued++; finishBow(t); return; } // 머리는 안 보이지만 엉덩이가 서 있는 높이 → 일어선 것으로 판단
+    if (S.phase === 'up' && S.hipY != null && S.hipStand != null && S.hipY - S.hipStand > 0.06) startBow(t); // 머리는 안 보이지만 앉기 시작
+    if (S.phase !== 'up' && S.hipY != null && S.hipStand != null && S.hipY - S.hipStand > KNEEL_DROP) { S.kneeled = true; S.hipSeen = true; }
+    if (S.phase !== 'up' && lost < 6) { S.reachedDown = true; if (S.kneeled) S.deepTime += Math.min(t - (S.lastT || t), 0.2); S.lastT = t; return; }
+    if (lost > 10 && !S.paused) { pause(true); snd.low(); $('runmsg').textContent = '카메라에서 벗어나 잠시 멈췄어요. 다시 절하시면 이어져요.'; }
+    return;
+  }
+  if (S.lostSince) { const L = t - S.lostSince; S.lostTotal += L; if (L >= 1) S.lostEvents.push({ t: +(S.lostSince - S.startT).toFixed(1), 초: +L.toFixed(1), 상태: S.phase }); S.lostSince = 0; if (S.paused && S.autoPaused) resume(); }
+  if (S.paused) return;
+  S.hist.push({ t, y, phase: S.phase }); if (S.hist.length > 300) S.hist.shift();
+  // 보정 없이 시작한 경우 천천히 기준 학습
+  if (!S.calibrated) {
+    S.top += (y - S.top) * (y < S.top ? 0.3 : 0.002);
+    S.bottom += (y - S.bottom) * (y > S.bottom ? 0.3 : 0.002);
+  }
+  if (S.phase === 'up' && y > upT()) startBow(t);
+  if (S.phase !== 'up' && S.hipY != null) {
+    S.hipSeen = true;
+    if (S.hipStand != null && S.hipY - S.hipStand > KNEEL_DROP) S.kneeled = true;
+    S.maxDiff = Math.max(S.maxDiff, y - S.hipY);
+  }
+  if (S.phase !== 'up') {
+    S.maxY = Math.max(S.maxY, y);
+    if (y > deepT()) S.deepTime += Math.min(t - S.lastT, 0.2);
+    S.lastT = t;
+  }
+  if (S.phase !== 'up' && y > downT()) S.reachedDown = true;
+  if (S.phase !== 'up' && y < upT()) finishBow(t);
+}
+
+function startBow(t) {
+  Object.assign(S, { phase: 'moving', bowStart: t, reachedDown: false, kneeled: false, headBelowHip: false, hipSeen: false, maxDiff: -9, maxY: 0, deepTime: 0, lastT: t });
+}
+
+function finishBow(t) {
+  const dur = t - S.bowStart;
+  if (S.reachedDown) {
+    const needDiff = Math.max(0, S.calibDiff * 0.7);
+    const info = { t: +(t - S.startT).toFixed(1), dur: +dur.toFixed(1), 머리엉덩이: +S.maxDiff.toFixed(3), 깊이: +S.maxY.toFixed(3), 엎드림유지: +S.deepTime.toFixed(1) };
+    let why = '';
+    if (dur < MIN_BOW) { S.tooFast++; why = '빠름'; $('runmsg').textContent = '조금 더 천천히 절해 주세요.'; }
+    else if (!S.hipSeen) { S.uncertain++; why = '판단불가'; $('runmsg').textContent = '허리 아래가 보이지 않아 세지 못했어요.'; }
+    else if (!S.kneeled) { S.noKneel++; why = '무릎'; $('runmsg').textContent = '무릎을 꿇지 않은 동작은 세지 않아요.'; }
+    else if (S.maxDiff < needDiff || S.deepTime < HOLD_MIN) { S.shallow++; why = '얕음'; $('runmsg').textContent = '이마가 바닥까지 내려가지 않았어요.'; }
+    if (why) { info.이유 = why; S.rejects.push(info); }
+    else countBow(t, dur, info);
+  }
+  S.phase = 'up';
+}
+
+function countBow(t, dur, info = {}) {
+  S.count++; S.bows.push({ n: S.count, ...info, t: +(t - S.startT).toFixed(1), dur: +dur.toFixed(1) });
+  $('count').textContent = S.count; $('goal').textContent = `${S.count} / ${opt.goal}`;
+  $('runmsg').textContent = '';
+  const n = S.count;
+  if (n >= opt.goal) { snd.jukbi(); setTimeout(finish, 1500); S.mode = 'ending'; return; }
+  if (n === 54) snd.bell(); else if (n % 10 === 0) snd.gyeong(); else snd.moktak();
+  if (opt.voice) setTimeout(() => say(KOR(n)), 250);
+}
+
+// ---- 화면 흐름 ----
+let wake;
+async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+
+// ---- 앱 안 브라우저 감지 ----
+const UA = navigator.userAgent, isAndroid = /Android/i.test(UA), isIOS = /iPhone|iPad|iPod/i.test(UA);
+const inApp = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|band/i.test(UA);
+if (inApp) {
+  $('inapp').style.display = 'block';
+  $('extHelp').textContent = isIOS
+    ? '안 열리면: 화면 오른쪽 아래(또는 위)의 ··· 메뉴 → "Safari로 열기"(다른 브라우저로 열기)를 눌러 주세요.'
+    : '안 열리면: 화면 오른쪽 위 ⋮ 메뉴 → "다른 브라우저로 열기"를 눌러 주세요.';
+}
+$('extBtn').addEventListener('click', () => {
+  const url = location.href;
+  if (/KAKAOTALK/i.test(UA)) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+  else if (isAndroid) location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+});
+
+// ---- 권한 상태 미리 확인 ----
+const deniedHelp = () => isIOS
+  ? '카메라가 차단되어 있어요. 아이폰 설정 → Safari → 카메라 → "허용"으로 바꾼 뒤, 이 페이지를 새로고침해 주세요.'
+  : '카메라가 차단되어 있어요. 주소창 왼쪽 자물쇠(또는 ⓘ) → 권한 → 카메라 "허용"으로 바꾼 뒤 새로고침해 주세요. 그래도 안 되면 폰 설정 → 애플리케이션 → Chrome(또는 삼성 인터넷) → 권한 → 카메라 허용.';
+function showErr(msg) { $('loadMsg').textContent = msg; $('errBox').style.display = 'block'; $('startBtn').disabled = false; }
+
+let granted = false;
+try { granted = localStorage.getItem('sb_cam_ok') === '1'; } catch (e) {}
+$('startBtn').addEventListener('click', async () => {
+  audio(); snd.moktak();
+  try {
+    const p = await navigator.permissions?.query({ name: 'camera' });
+    if (p?.state === 'denied') return showErr(deniedHelp());
+    if (p?.state === 'granted') granted = true;
+  } catch (e) {}
+  if (granted) startFlow(); else show('perm');
+});
+$('permBack').addEventListener('click', () => show('home'));
+$('permOk').addEventListener('click', () => { show('home'); startFlow(); });
+
+async function startFlow() {
+  $('startBtn').disabled = true; $('errBox').style.display = 'none';
+  try {
+    await startCam();
+    try { localStorage.setItem('sb_cam_ok', '1'); } catch (e) {}
+  } catch (e) {
+    const hint = {
+      NotAllowedError: deniedHelp(),
+      NotReadableError: '다른 앱이 카메라를 쓰고 있어요. 카메라를 쓰는 다른 앱을 닫고 다시 시도해 주세요.',
+      NotFoundError: '카메라를 찾지 못했어요.',
+      OverconstrainedError: '카메라 설정이 맞지 않아요.',
+      TypeError: '이 브라우저에서는 카메라를 쓸 수 없어요. 카톡 안의 브라우저라면 "다른 브라우저로 열기"를 눌러 주세요.'
+    }[e.name] || '카메라를 켤 수 없어요.';
+    return showErr(`[카메라] ${hint} (${e.name}: ${e.message})`);
+  }
+  try {
+    if (!landmarker) await loadModel();
+  } catch (e) {
+    return showErr(`[인식 엔진] 엔진을 불러오지 못했어요. 와이파이 연결을 확인하고 새로고침해 주세요. (${e.name}: ${e.message} | ${navigator.userAgent})`);
+  }
+  $('loadMsg').textContent = '';
+  S.mode = 'setup'; show('setup'); keepAwake(); requestAnimationFrame(loop);
+  say('화면에 몸 전체가 보이도록 자리를 맞춰 주세요.');
+}
+
+// ---- 카메라 없이: 목탁 타이머 모드 (자율 정진) ----
+let timerId;
+$('timerBtn').addEventListener('click', () => {
+  audio(); keepAwake(); begin(); S.mode = 'timer';
+  $('runmsg').textContent = '목탁 소리에 맞춰 한 번씩 절하세요 (8초 간격)';
+  $('camBtn').style.display = 'none'; $('dbgBtn').style.display = 'none';
+  snd.moktak();
+  timerId = setInterval(() => {
+    if (S.paused || S.mode !== 'timer') return;
+    countBow(performance.now() / 1000, 8);
+    if (S.mode !== 'timer') clearInterval(timerId);
+  }, 8000);
+});
+
+$('calibBtn').addEventListener('click', () => {
+  S.calib = []; S.calibHip = []; S.mode = 'calib';
+  $('status').textContent = '합장하고 바르게 선 다음, 천천히 한 번 절해 주세요… (10초)'; $('status').className = '';
+  say('합장하고 바르게 선 다음, 천천히 한 번 절해 주세요.');
+  setTimeout(() => {
+    const v = S.calib.slice().sort((a, b) => a - b);
+    if (v.length < 20) return calibFail('몸이 잘 보이지 않았어요.');
+    const top = v[Math.floor(v.length * 0.05)], bottom = v[Math.floor(v.length * 0.95)];
+    if (bottom - top < 0.12) return calibFail('움직임이 작게 잡혔어요. 폰을 조금 더 멀리 두거나 높이를 낮춰 주세요.');
+    const standHips = S.calib.map((y, i) => [y, S.calibHip[i]]).filter(([y, h]) => h != null && y < top + (bottom - top) * 0.2).map(([, h]) => h).sort((a, b) => a - b);
+    if (standHips.length < 5) return calibFail('서 있을 때 허리 아래가 잘 보이지 않았어요. 폰을 조금 뒤로 옮겨 주세요.');
+    S.hipStand = standHips[Math.floor(standHips.length / 2)];
+    const diffs = S.calib.map((y, i) => S.calibHip[i] != null ? y - S.calibHip[i] : null).filter(d => d != null).sort((a, b) => a - b);
+    S.calibDiff = diffs.length ? diffs[Math.floor(diffs.length * 0.95)] : null;
+    if (S.calibDiff == null || S.calibDiff < 0.12) return calibFail('시범 절에서 이마가 바닥까지 내려가는 모습이 잘 안 보였어요. 폰을 조금 더 멀리 두고 다시 해 주세요.');
+    S.top = top; S.bottom = bottom; S.calibrated = true;
+    snd.moktak(); say('준비되었습니다. 합장하고 시작하세요.');
+    begin();
+  }, 10000);
+});
+function calibFail(msg) {
+  S.mode = 'setup'; $('status').textContent = msg + ' 다시 시범을 해 주세요.'; $('status').className = 'bad'; snd.low();
+}
+$('skipBtn').addEventListener('click', () => { S.calibrated = false; say('합장하고 시작하세요.'); begin(); });
+
+function begin() {
+  Object.assign(S, { mode: 'run', count: 0, bows: [], phase: 'up', reachedDown: false, startT: performance.now() / 1000, lostSince: 0, lostTotal: 0, paused: false, autoPaused: false, hist: [], tooFast: 0, noKneel: 0, shallow: 0, uncertain: 0, rejects: [], rescued: 0, lostEvents: [] });
+  $('count').textContent = '0'; $('goal').textContent = `0 / ${opt.goal}`; $('runmsg').textContent = '합장하고 시작하세요';
+  show('run');
+}
+function pause(auto) { S.paused = true; S.autoPaused = !!auto; $('pauseBtn').textContent = '이어서 하기'; }
+function resume() { S.paused = false; S.autoPaused = false; S.phase = 'up'; $('pauseBtn').textContent = '일시정지'; $('runmsg').textContent = '이어서 정진합니다'; }
+$('pauseBtn').addEventListener('click', () => { if (S.paused) resume(); else { pause(false); $('runmsg').textContent = '일시정지했어요'; } });
+$('endBtn').addEventListener('click', finish);
+$('camBtn').addEventListener('click', () => { const c = $('runcam'), on = c.style.display !== 'block'; c.style.display = on ? 'block' : 'none'; $('camBtn').textContent = on ? '카메라 화면 숨기기' : '카메라 화면 보기'; });
+$('dbgBtn').addEventListener('click', () => { const d = $('dbgPanel'), on = d.style.display !== 'block'; d.style.display = on ? 'block' : 'none'; $('dbgBtn').textContent = on ? '테스트 정보 숨기기' : '테스트 정보 보기'; });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'run') { pause(false); $('runmsg').textContent = '화면을 벗어나 잠시 멈췄어요'; } });
+
+function drawGraph() {
+  const c = $('graph'); c.width = c.clientWidth; c.height = c.clientHeight;
+  const g = c.getContext('2d'), w = c.width, h = c.height;
+  g.clearRect(0, 0, w, h);
+  const Y = v => v * h;
+  g.strokeStyle = '#555'; g.setLineDash([4, 4]);
+  for (const v of [upT(), downT()]) { g.beginPath(); g.moveTo(0, Y(v)); g.lineTo(w, Y(v)); g.stroke(); }
+  g.setLineDash([]); g.strokeStyle = '#e9c46a'; g.lineWidth = 2; g.beginPath();
+  S.hist.forEach((p, i) => { const x = i / 300 * w; i ? g.lineTo(x, Y(p.y)) : g.moveTo(x, Y(p.y)); });
+  g.stroke();
+  $('dbgText').textContent = `몸 높이 ${S.y?.toFixed(2) ?? '없음'} · 서기 기준 ${upT().toFixed(2)} · 엎드림 기준 ${downT().toFixed(2)} · 상태 ${S.phase} · 시범 보정 ${S.calibrated ? '함' : '안 함(자동 학습)'} · 안 센 동작: 빠름 ${S.tooFast} / 무릎 안 꿇음 ${S.noKneel} / 얕음 ${S.shallow} / 판단 불가 ${S.uncertain} · 엉덩이 ${S.hipY?.toFixed(2) ?? '없음'}(서기 ${S.hipStand?.toFixed(2) ?? '-'})`;
+}
+
+function finish() {
+  if (S.mode === 'done') return;
+  S.mode = 'done';
+  const total = performance.now() / 1000 - S.startT;
+  const durs = S.bows.map(b => b.dur);
+  const avg = durs.length ? durs.reduce((a, b) => a + b, 0) / durs.length : 0;
+  const fmt = s => `${Math.floor(s / 60)}분 ${Math.round(s % 60)}초`;
+  $('sum').innerHTML = [
+    `절한 횟수 <b>${S.count}배</b> / 목표 ${opt.goal}배`,
+    `걸린 시간 <b>${fmt(total)}</b>`,
+    `1배 평균 <b>${avg.toFixed(1)}초</b>`,
+    durs.length ? `가장 빠른 1배 ${Math.min(...durs).toFixed(1)}초 · 가장 느린 1배 ${Math.max(...durs).toFixed(1)}초` : '',
+    `카메라에서 벗어난 시간 ${Math.round(S.lostTotal)}초`, `세지 않은 동작: 너무 빠름 ${S.tooFast} · 무릎 안 꿇음 ${S.noKneel} · 이마 안 닿음 ${S.shallow} · 판단 불가 ${S.uncertain}`
+  ].filter(Boolean).join('<br>');
+  show('done');
+  try { wake?.release(); } catch (e) {}
+}
+
+$('copyBtn').addEventListener('click', async () => {
+  const log = { 배치: opt.place, 목표: opt.goal, 횟수: S.count, 시범보정: S.calibrated, 서기기준: +upT().toFixed(3), 엎드림기준: +downT().toFixed(3), 이탈초: Math.round(S.lostTotal), 너무빠름: S.tooFast, 무릎안꿇음: S.noKneel, 얕음: S.shallow, 판단불가: S.uncertain, 서기엉덩이: S.hipStand && +S.hipStand.toFixed(3), 시범머리엉덩이: S.calibDiff != null ? +S.calibDiff.toFixed(3) : null, 엉덩이로일어섬판단: S.rescued, 이탈기록: S.lostEvents, 버전: 4, 기기: navigator.userAgent, 절기록: S.bows, 안센동작: S.rejects };
+  try { await navigator.clipboard.writeText(JSON.stringify(log, null, 1)); $('copyMsg').textContent = '복사했어요. Claude에게 붙여 넣어 주세요.'; }
+  catch (e) { $('copyMsg').textContent = '복사가 막혔어요. 이 화면을 캡처해서 보내 주셔도 돼요.'; }
+});
+$('againBtn').addEventListener('click', () => { S.mode = 'setup'; $('startBtn').disabled = false; show('setup'); });
+}
+</script>
+</body>
+</html>
