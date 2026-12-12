@@ -300,11 +300,15 @@ function step(t) {
     if (!S.lostSince) S.lostSince = t;
     const lost = t - S.lostSince;
     // 엎드린 동안 잠깐 안 보이는 건 '아래'로 간주
-    if (S.phase !== 'up' && lost < 6) { S.reachedDown = true; return; }
+    const hipStanding = S.hipY != null && S.hipStand != null && S.hipY < S.hipStand + 0.05;
+    if (S.phase !== 'up' && hipStanding && S.reachedDown) { S.rescued++; finishBow(t); return; } // 머리는 안 보이지만 엉덩이가 서 있는 높이 → 일어선 것으로 판단
+    if (S.phase === 'up' && S.hipY != null && S.hipStand != null && S.hipY - S.hipStand > 0.06) startBow(t); // 머리는 안 보이지만 앉기 시작
+    if (S.phase !== 'up' && S.hipY != null && S.hipStand != null && S.hipY - S.hipStand > KNEEL_DROP) { S.kneeled = true; S.hipSeen = true; }
+    if (S.phase !== 'up' && lost < 6) { S.reachedDown = true; if (S.kneeled) S.deepTime += Math.min(t - (S.lastT || t), 0.2); S.lastT = t; return; }
     if (lost > 10 && !S.paused) { pause(true); snd.low(); $('runmsg').textContent = '카메라에서 벗어나 잠시 멈췄어요. 다시 절하시면 이어져요.'; }
     return;
   }
-  if (S.lostSince) { S.lostTotal += t - S.lostSince; S.lostSince = 0; if (S.paused && S.autoPaused) resume(); }
+  if (S.lostSince) { const L = t - S.lostSince; S.lostTotal += L; if (L >= 1) S.lostEvents.push({ t: +(S.lostSince - S.startT).toFixed(1), 초: +L.toFixed(1), 상태: S.phase }); S.lostSince = 0; if (S.paused && S.autoPaused) resume(); }
   if (S.paused) return;
   S.hist.push({ t, y, phase: S.phase }); if (S.hist.length > 300) S.hist.shift();
   // 보정 없이 시작한 경우 천천히 기준 학습
@@ -312,7 +316,7 @@ function step(t) {
     S.top += (y - S.top) * (y < S.top ? 0.3 : 0.002);
     S.bottom += (y - S.bottom) * (y > S.bottom ? 0.3 : 0.002);
   }
-  if (S.phase === 'up' && y > upT()) { S.phase = 'moving'; S.bowStart = t; S.reachedDown = false; S.kneeled = false; S.headBelowHip = false; S.hipSeen = false; S.maxDiff = -9; S.maxY = 0; S.deepTime = 0; S.lastT = t; }
+  if (S.phase === 'up' && y > upT()) startBow(t);
   if (S.phase !== 'up' && S.hipY != null) {
     S.hipSeen = true;
     if (S.hipStand != null && S.hipY - S.hipStand > KNEEL_DROP) S.kneeled = true;
@@ -324,21 +328,27 @@ function step(t) {
     S.lastT = t;
   }
   if (S.phase !== 'up' && y > downT()) S.reachedDown = true;
-  if (S.phase !== 'up' && y < upT()) {
-    const dur = t - S.bowStart;
-    if (S.reachedDown) {
-      const needDiff = Math.max(0, S.calibDiff * 0.7);
-      const info = { t: +(t - S.startT).toFixed(1), dur: +dur.toFixed(1), 머리엉덩이: +S.maxDiff.toFixed(3), 깊이: +S.maxY.toFixed(3), 엎드림유지: +S.deepTime.toFixed(1) };
-      let why = '';
-      if (dur < MIN_BOW) { S.tooFast++; why = '빠름'; $('runmsg').textContent = '조금 더 천천히 절해 주세요.'; }
-      else if (!S.hipSeen) { S.uncertain++; why = '판단불가'; $('runmsg').textContent = '허리 아래가 보이지 않아 세지 못했어요.'; }
-      else if (!S.kneeled) { S.noKneel++; why = '무릎'; $('runmsg').textContent = '무릎을 꿇지 않은 동작은 세지 않아요.'; }
-      else if (S.maxDiff < needDiff || S.deepTime < HOLD_MIN) { S.shallow++; why = '얕음'; $('runmsg').textContent = '이마가 바닥까지 내려가지 않았어요.'; }
-      if (why) { info.이유 = why; S.rejects.push(info); }
-      else countBow(t, dur, info);
-    }
-    S.phase = 'up';
+  if (S.phase !== 'up' && y < upT()) finishBow(t);
+}
+
+function startBow(t) {
+  Object.assign(S, { phase: 'moving', bowStart: t, reachedDown: false, kneeled: false, headBelowHip: false, hipSeen: false, maxDiff: -9, maxY: 0, deepTime: 0, lastT: t });
+}
+
+function finishBow(t) {
+  const dur = t - S.bowStart;
+  if (S.reachedDown) {
+    const needDiff = Math.max(0, S.calibDiff * 0.7);
+    const info = { t: +(t - S.startT).toFixed(1), dur: +dur.toFixed(1), 머리엉덩이: +S.maxDiff.toFixed(3), 깊이: +S.maxY.toFixed(3), 엎드림유지: +S.deepTime.toFixed(1) };
+    let why = '';
+    if (dur < MIN_BOW) { S.tooFast++; why = '빠름'; $('runmsg').textContent = '조금 더 천천히 절해 주세요.'; }
+    else if (!S.hipSeen) { S.uncertain++; why = '판단불가'; $('runmsg').textContent = '허리 아래가 보이지 않아 세지 못했어요.'; }
+    else if (!S.kneeled) { S.noKneel++; why = '무릎'; $('runmsg').textContent = '무릎을 꿇지 않은 동작은 세지 않아요.'; }
+    else if (S.maxDiff < needDiff || S.deepTime < HOLD_MIN) { S.shallow++; why = '얕음'; $('runmsg').textContent = '이마가 바닥까지 내려가지 않았어요.'; }
+    if (why) { info.이유 = why; S.rejects.push(info); }
+    else countBow(t, dur, info);
   }
+  S.phase = 'up';
 }
 
 function countBow(t, dur, info = {}) {
@@ -443,7 +453,7 @@ $('calibBtn').addEventListener('click', () => {
     S.hipStand = standHips[Math.floor(standHips.length / 2)];
     const diffs = S.calib.map((y, i) => S.calibHip[i] != null ? y - S.calibHip[i] : null).filter(d => d != null).sort((a, b) => a - b);
     S.calibDiff = diffs.length ? diffs[Math.floor(diffs.length * 0.95)] : null;
-    if (S.calibDiff == null || S.calibDiff < 0) return calibFail('시범 절에서 이마가 바닥까지 내려가는 모습이 잘 안 보였어요. 폰을 조금 더 멀리 두고 다시 해 주세요.');
+    if (S.calibDiff == null || S.calibDiff < 0.12) return calibFail('시범 절에서 이마가 바닥까지 내려가는 모습이 잘 안 보였어요. 폰을 조금 더 멀리 두고 다시 해 주세요.');
     S.top = top; S.bottom = bottom; S.calibrated = true;
     snd.moktak(); say('준비되었습니다. 합장하고 시작하세요.');
     begin();
@@ -455,7 +465,7 @@ function calibFail(msg) {
 $('skipBtn').addEventListener('click', () => { S.calibrated = false; say('합장하고 시작하세요.'); begin(); });
 
 function begin() {
-  Object.assign(S, { mode: 'run', count: 0, bows: [], phase: 'up', reachedDown: false, startT: performance.now() / 1000, lostSince: 0, lostTotal: 0, paused: false, autoPaused: false, hist: [], tooFast: 0, noKneel: 0, shallow: 0, uncertain: 0, rejects: [] });
+  Object.assign(S, { mode: 'run', count: 0, bows: [], phase: 'up', reachedDown: false, startT: performance.now() / 1000, lostSince: 0, lostTotal: 0, paused: false, autoPaused: false, hist: [], tooFast: 0, noKneel: 0, shallow: 0, uncertain: 0, rejects: [], rescued: 0, lostEvents: [] });
   $('count').textContent = '0'; $('goal').textContent = `0 / ${opt.goal}`; $('runmsg').textContent = '합장하고 시작하세요';
   show('run');
 }
@@ -499,7 +509,7 @@ function finish() {
 }
 
 $('copyBtn').addEventListener('click', async () => {
-  const log = { 배치: opt.place, 목표: opt.goal, 횟수: S.count, 시범보정: S.calibrated, 서기기준: +upT().toFixed(3), 엎드림기준: +downT().toFixed(3), 이탈초: Math.round(S.lostTotal), 너무빠름: S.tooFast, 무릎안꿇음: S.noKneel, 얕음: S.shallow, 판단불가: S.uncertain, 서기엉덩이: S.hipStand && +S.hipStand.toFixed(3), 시범머리엉덩이: S.calibDiff != null ? +S.calibDiff.toFixed(3) : null, 버전: 3, 기기: navigator.userAgent, 절기록: S.bows, 안센동작: S.rejects };
+  const log = { 배치: opt.place, 목표: opt.goal, 횟수: S.count, 시범보정: S.calibrated, 서기기준: +upT().toFixed(3), 엎드림기준: +downT().toFixed(3), 이탈초: Math.round(S.lostTotal), 너무빠름: S.tooFast, 무릎안꿇음: S.noKneel, 얕음: S.shallow, 판단불가: S.uncertain, 서기엉덩이: S.hipStand && +S.hipStand.toFixed(3), 시범머리엉덩이: S.calibDiff != null ? +S.calibDiff.toFixed(3) : null, 엉덩이로일어섬판단: S.rescued, 이탈기록: S.lostEvents, 버전: 4, 기기: navigator.userAgent, 절기록: S.bows, 안센동작: S.rejects };
   try { await navigator.clipboard.writeText(JSON.stringify(log, null, 1)); $('copyMsg').textContent = '복사했어요. Claude에게 붙여 넣어 주세요.'; }
   catch (e) { $('copyMsg').textContent = '복사가 막혔어요. 이 화면을 캡처해서 보내 주셔도 돼요.'; }
 });
