@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>삼바라사 독경 녹음 모드</title>
+<style>
+:root{--bg:#0b0b0d;--ink:#f3ecdc;--gold:#e9c46a;--dim:#8a8172;--line:#2a2722;--red:#e07a5f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 "Noto Sans KR",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+section{display:none;min-height:100dvh;padding:24px 18px 40px;max-width:640px;margin:0 auto}
+section.on{display:block}
+h1{font-size:30px;line-height:1.2;margin:8px 0 6px;color:var(--gold)}
+h2{font-size:22px;margin:22px 0 10px}
+p{margin:6px 0}
+.ver{text-align:center;font-size:20px;color:var(--gold);margin:4px 0 12px}
+.small{font-size:15px;color:var(--dim)}
+.col{display:flex;flex-direction:column;gap:10px}
+.pick{min-height:60px;border:2px solid var(--line);background:#16140f;color:var(--ink);font-size:18px;border-radius:14px;cursor:pointer;text-align:left;padding:10px 14px}
+.pick.sel{border-color:var(--gold);color:var(--gold);background:#221d12}
+.big{display:block;width:100%;min-height:72px;margin-top:22px;border:0;border-radius:16px;background:var(--gold);color:#1a1406;font-size:24px;font-weight:700;cursor:pointer}
+.ghost{display:block;width:100%;min-height:56px;margin-top:12px;border:2px solid var(--line);border-radius:14px;background:transparent;color:var(--ink);font-size:18px;cursor:pointer}
+.tip{background:#16140f;border-left:4px solid var(--gold);padding:12px 14px;border-radius:8px;margin:14px 0;font-size:16px}
+#err{display:none;color:var(--red);margin-top:12px;white-space:pre-wrap}
+#inapp{display:none}
+#recBar{position:sticky;top:0;background:var(--bg);padding:10px 0 8px;border-bottom:1px solid var(--line);z-index:2}
+#recTop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#clock{font-size:34px;color:var(--gold);font-weight:700}
+#recDot{display:inline-block;width:16px;height:16px;border-radius:50%;background:var(--red);margin-right:6px;vertical-align:middle}
+#meter{height:14px;background:#1b1914;border-radius:7px;overflow:hidden;margin-top:6px}
+#meterFill{height:100%;width:0;background:var(--gold);transition:width .08s}
+#stopBtn{min-height:56px;padding:0 18px;border:0;border-radius:14px;background:var(--gold);color:#1a1406;font-size:20px;font-weight:700}
+.sutra{font-size:26px;line-height:2.1;letter-spacing:.02em;padding:14px 4px 60px;word-break:keep-all}
+.sutra .t{color:var(--gold);font-size:28px;display:block;margin-bottom:8px}
+input,textarea{width:100%;font:inherit;font-size:20px;padding:12px;border-radius:12px;border:2px solid var(--line);background:#16140f;color:var(--ink)}
+textarea{min-height:110px;font-size:17px}
+label{display:block;margin-top:16px}
+audio{width:100%;margin-top:14px}
+</style>
+</head>
+<body>
+
+<section id="home" class="on">
+  <h1>삼바라사 독경 녹음 모드</h1>
+  <p class="ver">● 녹음 1 ●</p>
+  <p class="small">판정은 하지 않아요. 소리를 녹음해서 판정 방법을 찾는 데만 써요.</p>
+  <div id="inapp" class="tip">카카오톡·네이버 앱 안에서 여셨어요. 마이크가 안 될 수 있으니 <b>크롬</b>(아이폰은 사파리)에서 열어 주세요.</div>
+
+  <h2>무엇을 녹음할까요?</h2>
+  <div class="col" id="scnPick">
+    <button class="pick sel" data-v="1">① 반야심경 1독 — 평소 속도</button>
+    <button class="pick" data-v="2">② 반야심경 1독 — 일부러 빠르게</button>
+    <button class="pick" data-v="3">③ 반야심경 1독 — 아주 작은 소리로</button>
+    <button class="pick" data-v="4">④ 독경이 아닌 소리<br><span class="small">허밍, 아무 말이나 하기, TV·음악 틀어두기 등</span></button>
+    <button class="pick" data-v="5">⑤ 반야심경 1독 — 중간에 10초쯤 멈췄다가 이어 읽기</button>
+    <button class="pick" data-v="6">⑥ 목탁 소리 틀어 두고 반야심경 1독<br><span class="small">다른 폰이나 스피커로 목탁 소리를 틀어 주세요</span></button>
+  </div>
+
+  <h2>폰 위치</h2>
+  <div class="col" id="placePick">
+    <button class="pick sel" data-v="hand">손에 들고 (화면 보면서)</button>
+    <button class="pick" data-v="floor">앞에 세워 두고 (1m 정도)</button>
+  </div>
+
+  <button class="big" id="goBtn">마이크 켜고 녹음 시작</button>
+  <p class="small">시작하면 "녹음을 시작합니다" 소리가 나요. 그다음 화면의 경전을 보며 읽어 주세요.</p>
+  <div id="err"></div>
+</section>
+
+<section id="rec">
+  <div id="recBar">
+    <div id="recTop">
+      <div><span id="recDot"></span><span id="clock">0:00</span></div>
+      <button id="stopBtn">녹음 끝내기</button>
+    </div>
+    <div id="meter"><div id="meterFill"></div></div>
+  </div>
+  <div class="sutra" id="sutra"></div>
+</section>
+
+<section id="done">
+  <h1>녹음 끝</h1>
+  <p id="doneInfo"></p>
+  <audio id="playback" controls></audio>
+  <label>메모 (멈춘 곳, 틀리게 읽은 곳, 주변 소리 등)
+    <textarea id="memo" placeholder="예: 중간 '무안이비설신의'에서 10초 멈춤 / 옆방 TV 소리 있었음"></textarea>
+  </label>
+  <button class="big" id="saveBtn">녹음 파일 저장</button>
+  <button class="ghost" id="shareBtn">공유하기 (카카오톡·클로드 앱 등)</button>
+  <p class="small">저장된 파일(chant-로 시작)을 클로드 대화에 첨부해 주세요.</p>
+  <button class="ghost" id="againBtn">다른 녹음 하기</button>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const show = id => { document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id)); scrollTo(0, 0); };
+const VERSION = 'chant-1';
+
+// 반야심경 한문 음독
+const SUTRA = [
+  '마하반야바라밀다심경',
+  '관자재보살 행심반야바라밀다시 조견오온개공 도일체고액',
+  '사리자 색불이공 공불이색 색즉시공 공즉시색 수상행식 역부여시',
+  '사리자 시제법공상 불생불멸 불구부정 부증불감',
+  '시고 공중무색 무수상행식 무안이비설신의 무색성향미촉법 무안계 내지 무의식계',
+  '무무명 역무무명진 내지 무노사 역무노사진',
+  '무고집멸도 무지역무득 이무소득고',
+  '보리살타 의반야바라밀다고 심무가애 무가애고 무유공포 원리전도몽상 구경열반',
+  '삼세제불 의반야바라밀다고 득아뇩다라삼먁삼보리',
+  '고지 반야바라밀다 시대신주 시대명주 시무상주 시무등등주 능제일체고 진실불허',
+  '고설 반야바라밀다주 즉설주왈',
+  '아제아제 바라아제 바라승아제 모지 사바하',
+  '아제아제 바라아제 바라승아제 모지 사바하',
+  '아제아제 바라아제 바라승아제 모지 사바하'
+];
+$('sutra').innerHTML = `<span class="t">${SUTRA[0]}</span>` + SUTRA.slice(1).map(l => `<div>${l}</div>`).join('');
+
+let opt = { scn: '1', place: 'hand' };
+let stream, rec, chunks = [], ac, analyser, startT = 0, timer, levels = [], mime = '', blob, wake;
+
+if (/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|band/i.test(navigator.userAgent)) $('inapp').style.display = 'block';
+
+function bindPick(id, key) {
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('.pick'); if (!b) return;
+    $(id).querySelectorAll('.pick').forEach(x => x.classList.toggle('sel', x === b));
+    opt[key] = b.dataset.v;
+  });
+}
+bindPick('scnPick', 'scn'); bindPick('placePick', 'place');
+
+function say(t) { return new Promise(res => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = 0.95; u.onend = res; u.onerror = res; speechSynthesis.speak(u); setTimeout(res, 4000); } catch (e) { res(); } }); }
+function beep(f = 880, d = 0.35) {
+  try {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = f; g.gain.setValueAtTime(0.0001, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.3, ac.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d);
+    o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d + 0.05);
+  } catch (e) {}
+}
+function showErr(msg) { $('err').style.display = 'block'; $('err').textContent = msg; show('home'); }
+
+$('goBtn').addEventListener('click', async () => {
+  $('err').style.display = 'none';
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); } catch (e) {}
+  try {
+    // 원래 소리를 그대로 받기 위해 잡음 제거·자동 음량 끄기
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+  } catch (e) {
+    const m = { NotAllowedError: '마이크 허용이 꺼져 있어요. 주소창 왼쪽 자물쇠 → 권한 → 마이크 허용으로 바꿔 주세요.', NotReadableError: '다른 앱이 마이크를 쓰고 있어요. 통화·녹음 앱을 닫고 다시 해 주세요.', NotFoundError: '마이크를 찾지 못했어요.' }[e.name];
+    return showErr('[마이크] ' + (m || '마이크를 켤 수 없어요.') + `\n(${e.name}: ${e.message})`);
+  }
+  if (!window.MediaRecorder) return showErr('이 브라우저는 녹음을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.');
+  mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+  // 음량 막대
+  const src = ac.createMediaStreamSource(stream); analyser = ac.createAnalyser(); analyser.fftSize = 1024; src.connect(analyser);
+  await say('녹음을 시작합니다.'); beep();
+  chunks = []; levels = [];
+  rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 64000 } : undefined);
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = finish;
+  rec.start(1000);
+  startT = performance.now();
+  try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {}
+  show('rec');
+  const buf = new Float32Array(analyser.fftSize);
+  timer = setInterval(() => {
+    analyser.getFloatTimeDomainData(buf);
+    let s = 0; for (const v of buf) s += v * v;
+    const rms = Math.sqrt(s / buf.length);
+    const t = (performance.now() - startT) / 1000;
+    levels.push([Math.round(t * 100) / 100, Math.round(rms * 10000) / 10000]);
+    $('meterFill').style.width = Math.min(100, rms * 600) + '%';
+    const sec = Math.floor(t); $('clock').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  }, 50);
+});
+
+$('stopBtn').addEventListener('click', () => { clearInterval(timer); if (rec && rec.state !== 'inactive') rec.stop(); });
+
+function finish() {
+  try { wake?.release(); } catch (e) {}
+  stream.getTracks().forEach(t => t.stop());
+  blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' });
+  $('playback').src = URL.createObjectURL(blob);
+  const dur = levels.length ? levels[levels.length - 1][0] : 0;
+  $('doneInfo').textContent = `${Math.floor(dur / 60)}분 ${Math.round(dur % 60)}초 · 파일 크기 ${Math.round(blob.size / 1024)}KB`;
+  $('memo').value = ''; $('saveBtn').textContent = '녹음 파일 저장';
+  show('done');
+}
+
+const SCN = { '1': '평소 속도 1독', '2': '빠르게 1독', '3': '작은 소리 1독', '4': '독경 아닌 소리', '5': '중간에 멈춘 1독', '6': '목탁 소리 틀고 1독' };
+async function buildFile() {
+  const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.readAsDataURL(blob); });
+  const d = new Date(), pad = x => String(x).padStart(2, '0');
+  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+  const data = {
+    버전: VERSION, 시나리오: SCN[opt.scn], 폰위치: opt.place === 'hand' ? '손에 들고' : '앞에 세워 두고',
+    메모: $('memo').value, 날짜: d.toISOString(), 기기: navigator.userAgent,
+    소리형식: blob.type, 샘플레이트: ac?.sampleRate, 음량기록설명: '[초, 음량] 0.05초 간격', 음량기록: levels,
+    소리: b64
+  };
+  return new File([JSON.stringify(data)], `chant-${opt.scn}-${opt.place}-${stamp}.json`, { type: 'application/json' });
+}
+$('saveBtn').addEventListener('click', async () => {
+  const f = await buildFile(), a = document.createElement('a');
+  a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+  $('saveBtn').textContent = '저장했어요 ✓ (' + f.name + ')';
+});
+$('shareBtn').addEventListener('click', async () => {
+  const f = await buildFile();
+  try {
+    if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f], title: f.name });
+    else alert('이 브라우저는 파일 공유가 안 돼요. "녹음 파일 저장"을 눌러 주세요.');
+  } catch (e) {}
+});
+$('againBtn').addEventListener('click', () => show('home'));
+</script>
+</body>
+</html>
