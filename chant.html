@@ -42,7 +42,7 @@ audio{width:100%;margin-top:14px}
 
 <section id="home" class="on">
   <h1>삼바라사 독경 녹음 모드</h1>
-  <p class="ver">● 녹음 1 ●</p>
+  <p class="ver">● 녹음 2 ●</p>
   <p class="small">판정은 하지 않아요. 소리를 녹음해서 판정 방법을 찾는 데만 써요.</p>
   <div id="inapp" class="tip">카카오톡·네이버 앱 안에서 여셨어요. 마이크가 안 될 수 있으니 <b>크롬</b>(아이폰은 사파리)에서 열어 주세요.</div>
 
@@ -94,7 +94,7 @@ audio{width:100%;margin-top:14px}
 <script>
 const $ = id => document.getElementById(id);
 const show = id => { document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id)); scrollTo(0, 0); };
-const VERSION = 'chant-1';
+const VERSION = 'chant-2';
 
 // 반야심경 한문 음독
 const SUTRA = [
@@ -139,9 +139,12 @@ function beep(f = 880, d = 0.35) {
     o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d + 0.05);
   } catch (e) {}
 }
-function showErr(msg) { $('err').style.display = 'block'; $('err').textContent = msg; show('home'); }
+function showErr(msg) { busy = false; $('goBtn').disabled = false; $('goBtn').textContent = '마이크 켜고 녹음 시작'; $('err').style.display = 'block'; $('err').textContent = msg; show('home'); }
 
+let busy = false;
 $('goBtn').addEventListener('click', async () => {
+  if (busy) return; // 두 번 눌러도 녹음이 겹치지 않게
+  busy = true; $('goBtn').disabled = true; $('goBtn').textContent = '준비 중… 잠시만요';
   $('err').style.display = 'none';
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); } catch (e) {}
   try {
@@ -156,9 +159,9 @@ $('goBtn').addEventListener('click', async () => {
   // 음량 막대
   const src = ac.createMediaStreamSource(stream); analyser = ac.createAnalyser(); analyser.fftSize = 1024; src.connect(analyser);
   await say('녹음을 시작합니다.'); beep();
-  chunks = []; levels = [];
+  const myChunks = []; chunks = myChunks; levels = [];
   rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 64000 } : undefined);
-  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.ondataavailable = e => e.data.size && myChunks.push(e.data);
   rec.onstop = finish;
   rec.start(1000);
   startT = performance.now();
@@ -214,7 +217,7 @@ $('shareBtn').addEventListener('click', async () => {
     else alert('이 브라우저는 파일 공유가 안 돼요. "녹음 파일 저장"을 눌러 주세요.');
   } catch (e) {}
 });
-$('againBtn').addEventListener('click', () => show('home'));
+$('againBtn').addEventListener('click', () => { busy = false; $('goBtn').disabled = false; $('goBtn').textContent = '마이크 켜고 녹음 시작'; show('home'); });
 </script>
 </body>
 </html>
