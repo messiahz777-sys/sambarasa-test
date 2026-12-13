@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>삼바라사 녹화 모드</title>
+<style>
+:root{--bg:#0b0b0d;--ink:#f3ecdc;--gold:#e9c46a;--dim:#8a8172;--line:#2a2722;--red:#e07a5f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 "Noto Sans KR",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+section{display:none;min-height:100dvh;padding:24px 18px 40px;max-width:640px;margin:0 auto}
+section.on{display:block}
+h1{font-size:30px;line-height:1.2;margin:8px 0 6px;color:var(--gold)}
+h2{font-size:22px;margin:22px 0 10px}
+p{margin:6px 0}
+.ver{text-align:center;font-size:20px;color:var(--gold);margin:4px 0 12px}
+.small{font-size:15px;color:var(--dim)}
+.col{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.pick{flex:1 1 40%;min-height:60px;border:2px solid var(--line);background:#16140f;color:var(--ink);font-size:18px;border-radius:14px;cursor:pointer;text-align:left;padding:10px 14px}
+.row .pick{text-align:center}
+.pick.sel{border-color:var(--gold);color:var(--gold);background:#221d12}
+.big{display:block;width:100%;min-height:72px;margin-top:22px;border:0;border-radius:16px;background:var(--gold);color:#1a1406;font-size:24px;font-weight:700;cursor:pointer}
+.big:disabled{opacity:.4}
+.ghost{display:block;width:100%;min-height:56px;margin-top:12px;border:2px solid var(--line);border-radius:14px;background:transparent;color:var(--ink);font-size:18px;cursor:pointer}
+.tip{background:#16140f;border-left:4px solid var(--gold);padding:12px 14px;border-radius:8px;margin:14px 0;font-size:16px}
+.cam{position:relative;width:100%;aspect-ratio:3/4;background:#000;border-radius:14px;overflow:hidden;margin-top:12px}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#status{font-size:20px;margin-top:12px;min-height:32px}
+.ok{color:#9be29b}.bad{color:var(--red)}
+#rec{text-align:center;padding-top:6vh}
+#clock{font-size:min(30vw,160px);line-height:1;color:var(--gold);font-weight:700;margin:10px 0}
+#recDot{display:inline-block;width:18px;height:18px;border-radius:50%;background:var(--red);margin-right:8px;vertical-align:middle}
+#seen{font-size:22px;margin-top:10px}
+#recInfo{font-size:16px;color:var(--dim)}
+.minicam{max-width:240px;margin:16px auto 0}
+input,textarea{width:100%;font:inherit;font-size:20px;padding:12px;border-radius:12px;border:2px solid var(--line);background:#16140f;color:var(--ink)}
+textarea{min-height:110px;font-size:17px}
+label{display:block;margin-top:16px}
+#err{display:none;color:var(--red);margin-top:12px;white-space:pre-wrap}
+#inapp{display:none}
+</style>
+</head>
+<body>
+
+<section id="home" class="on">
+  <h1>삼바라사 녹화 모드</h1>
+  <p class="ver">● 녹화 1 ●</p>
+  <p class="small">절을 세지 않아요. 몸 위치 숫자만 기록해요. 얼굴이나 방 모습은 저장되지 않아요.</p>
+  <div id="inapp" class="tip">카카오톡·네이버 앱 안에서 여셨어요. 카메라가 안 될 수 있으니 <b>크롬</b>에서 열어 주세요.</div>
+
+  <h2>무엇을 녹화할까요?</h2>
+  <div class="col" id="scnPick">
+    <button class="pick sel" data-v="1">① 큰절 21배</button>
+    <button class="pick" data-v="3">③ 절 아닌 동작 세트<br><span class="small">고개 숙이기 · 쪼그려 앉기 · 무릎 꿇고 고개 숙이기 · 서서 허리 굽히기</span></button>
+    <button class="pick" data-v="4">④ 쉬기 시험 10배<br><span class="small">절 사이에 10초, 20초씩 쉬어 주세요</span></button>
+    <button class="pick" data-v="5a">⑤ 폰 가깝게 두고 10배</button>
+    <button class="pick" data-v="5b">⑤ 폰 멀게 두고 10배</button>
+  </div>
+
+  <h2>폰 위치</h2>
+  <div class="row" id="placePick">
+    <button class="pick sel" data-v="front">정면</button>
+    <button class="pick" data-v="side">측면</button>
+  </div>
+
+  <button class="big" id="goBtn">카메라 켜기</button>
+  <div id="err"></div>
+</section>
+
+<section id="setup">
+  <h1>자리 맞추기</h1>
+  <p>서 있을 때 <b>머리 위와 발밑에 여백이 조금씩</b> 남게 맞춰 주세요.</p>
+  <div class="cam"><video id="video" playsinline muted></video><canvas id="overlay"></canvas></div>
+  <div id="status">엔진을 불러오는 중이에요…</div>
+  <button class="big" id="startBtn" disabled>녹화 시작 (5초 뒤 시작)</button>
+  <p class="small">시작하면 "녹화를 시작합니다" 소리가 나요. 그때부터 하시면 돼요.</p>
+</section>
+
+<section id="rec">
+  <p><span id="recDot"></span><b id="recTitle">녹화 중</b></p>
+  <div id="clock">0:00</div>
+  <div id="seen">-</div>
+  <div id="recInfo"></div>
+  <div class="cam minicam"><video id="video2" playsinline muted></video></div>
+  <button class="big" id="stopBtn">녹화 끝내기</button>
+</section>
+
+<section id="done">
+  <h1>녹화 끝</h1>
+  <p id="doneInfo"></p>
+  <label>실제로 하신 절 횟수 (절 아닌 동작 세트는 0)
+    <input id="actual" type="number" inputmode="numeric" min="0" max="200" placeholder="예: 21">
+  </label>
+  <label>메모 (한 동작 순서, 빠진 것 같은 절 번호 등)
+    <textarea id="memo" placeholder="예: 7번째쯤 하나 안 센 것 같음 / 고개 숙이기 → 쪼그려 앉기 → …"></textarea>
+  </label>
+  <button class="big" id="saveBtn">녹화 파일 저장</button>
+  <button class="ghost" id="shareBtn">공유하기 (카카오톡·클로드 앱 등)</button>
+  <p class="small">저장된 파일을 클로드 대화에 첨부해 주세요.</p>
+  <button class="ghost" id="againBtn">다른 녹화 하기</button>
+</section>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const show = id => document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
+const VERSION = 'rec-1';
+// 기록할 점: 코, 양어깨, 양팔꿈치, 양손목, 양엉덩이, 양무릎, 양발목
+const PTS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+const PT_NAMES = ['코', '왼어깨', '오른어깨', '왼팔꿈치', '오른팔꿈치', '왼손목', '오른손목', '왼엉덩이', '오른엉덩이', '왼무릎', '오른무릎', '왼발목', '오른발목'];
+
+let opt = { scn: '1', place: 'front' };
+let landmarker, stream, lastTs = 0, mode = 'idle', frames = [], recStart = 0, lostFrames = 0, wake;
+const video = $('video');
+
+if (/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|band/i.test(navigator.userAgent)) $('inapp').style.display = 'block';
+
+function bindPick(id, key) {
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('.pick'); if (!b) return;
+    $(id).querySelectorAll('.pick').forEach(x => x.classList.toggle('sel', x === b));
+    opt[key] = b.dataset.v;
+  });
+}
+bindPick('scnPick', 'scn'); bindPick('placePick', 'place');
+
+function say(t) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = 0.95; speechSynthesis.speak(u); } catch (e) {} }
+let ac;
+function beep(f = 660, d = 0.25) {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = f; g.gain.setValueAtTime(0.0001, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.3, ac.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d);
+    o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d + 0.05);
+  } catch (e) {}
+}
+
+function showErr(msg) { $('err').style.display = 'block'; $('err').textContent = msg; show('home'); }
+
+$('goBtn').addEventListener('click', async () => {
+  $('err').style.display = 'none';
+  if (stream && landmarker) { show('setup'); mode = 'setup'; $('startBtn').disabled = false; return; } // 다시 녹화: 카메라 이미 켜짐
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume?.(); } catch (e) {}
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    video.srcObject = stream; await video.play();
+    $('video2').srcObject = stream; $('video2').play().catch(() => {});
+  } catch (e) {
+    const m = { NotAllowedError: '카메라 허용이 꺼져 있어요. 주소창 왼쪽 자물쇠 → 권한 → 카메라 허용으로 바꿔 주세요.', NotReadableError: '다른 앱이 카메라를 쓰고 있어요. 다른 앱을 닫고 다시 해 주세요.', NotFoundError: '카메라를 찾지 못했어요.' }[e.name];
+    return showErr('[카메라] ' + (m || '카메라를 켤 수 없어요.') + `\n(${e.name}: ${e.message})`);
+  }
+  show('setup'); mode = 'setup';
+  try { await loadModel(); $('status').textContent = '몸 전체가 보이게 서 주세요.'; $('startBtn').disabled = false; requestAnimationFrame(loop); }
+  catch (e) { showErr('[인식 엔진] 불러오지 못했어요. 새로고침해 주세요.\n(' + (e?.name || '') + ': ' + (e?.message || e) + ')\n' + navigator.userAgent); }
+});
+
+async function loadModel() {
+  if (landmarker) return;
+  const { PoseLandmarker, FilesetResolver } = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const fs = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  const paths = ['./pose_landmarker_lite.task', 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'];
+  let lastErr;
+  for (const modelAssetPath of paths) {
+    try { const r = await fetch(modelAssetPath, { method: 'HEAD' }); if (!r.ok) throw new Error('모델 파일 없음 ' + r.status); } catch (e) { lastErr = e; continue; }
+    for (const delegate of ['GPU', 'CPU']) {
+      try { landmarker = await PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath, delegate }, runningMode: 'VIDEO', numPoses: 1 }); window.sbEngine = delegate; return; }
+      catch (e) { lastErr = e; }
+    }
+  }
+  throw lastErr || new Error('엔진 생성 실패');
+}
+
+const r3 = v => Math.round(v * 1000) / 1000;
+function loop() {
+  requestAnimationFrame(loop);
+  if (!landmarker || video.readyState < 2) return;
+  const now = performance.now();
+  if (now - lastTs < 100) return; // 초당 약 10회
+  lastTs = now;
+  const r = landmarker.detectForVideo(video, now);
+  const lm = r.landmarks?.[0], wl = r.worldLandmarks?.[0];
+  if (mode === 'setup') drawSetup(lm);
+  if (mode === 'rec') {
+    const t = r3((now - recStart) / 1000);
+    if (!lm) { frames.push([t]); lostFrames++; }
+    else {
+      const row = [t];
+      for (const i of PTS) {
+        const p = lm[i], w = wl?.[i];
+        row.push(r3(p.x), r3(p.y), r3(p.visibility ?? 0), w ? r3(w.x) : null, w ? r3(w.y) : null, w ? r3(w.z) : null);
+      }
+      frames.push(row);
+    }
+    const sec = Math.floor(t);
+    $('clock').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    const seen = lm && [0, 11, 12, 23, 24].some(i => (lm[i].visibility ?? 0) > 0.5);
+    $('seen').textContent = seen ? '몸이 보여요' : '몸이 안 보여요';
+    $('seen').className = seen ? 'ok' : 'bad';
+    $('recInfo').textContent = `기록 ${frames.length}장`;
+  }
+}
+
+function drawSetup(lm) {
+  const c = $('overlay'), ctx = c.getContext('2d');
+  c.width = c.clientWidth; c.height = c.clientHeight; ctx.clearRect(0, 0, c.width, c.height);
+  const st = $('status');
+  if (!lm) { st.textContent = '몸이 보이지 않아요. 화면 안으로 들어와 주세요.'; st.className = 'bad'; return; }
+  ctx.fillStyle = '#e9c46a';
+  for (const i of PTS) { const p = lm[i]; if ((p.visibility ?? 1) > 0.5) { ctx.beginPath(); ctx.arc(p.x * c.width, p.y * c.height, 5, 0, 7); ctx.fill(); } }
+  const full = [0, 11, 12, 23, 24, 27, 28].every(i => (lm[i].visibility ?? 0) > 0.5);
+  const headTop = lm[0].y;
+  if (!full) { st.textContent = '머리부터 발까지 다 보이게 폰을 조금 뒤로 옮겨 주세요.'; st.className = 'bad'; }
+  else if (headTop < 0.1) { st.textContent = '머리가 화면 위에 너무 붙어 있어요. 폰을 조금 뒤로 옮겨 주세요.'; st.className = 'bad'; }
+  else { st.textContent = '좋아요. 몸 전체가 잘 보여요.'; st.className = 'ok'; }
+}
+
+$('startBtn').addEventListener('click', () => {
+  $('startBtn').disabled = true;
+  say('5초 뒤 녹화를 시작합니다. 제자리에 서 주세요.');
+  let n = 5;
+  $('status').textContent = `${n}초 뒤 시작…`; $('status').className = '';
+  const iv = setInterval(() => {
+    n--;
+    if (n > 0) { $('status').textContent = `${n}초 뒤 시작…`; return; }
+    clearInterval(iv);
+    frames = []; lostFrames = 0; recStart = performance.now(); mode = 'rec';
+    keepAwake(); beep(880, 0.4); say('녹화를 시작합니다.');
+    show('rec');
+  }, 1000);
+});
+
+async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && mode === 'rec') keepAwake(); });
+
+$('stopBtn').addEventListener('click', () => {
+  mode = 'done'; beep(440, 0.4); try { wake?.release(); } catch (e) {}
+  const dur = frames.length ? frames[frames.length - 1][0] : 0;
+  $('doneInfo').textContent = `${Math.floor(dur / 60)}분 ${Math.round(dur % 60)}초 · 기록 ${frames.length}장 · 몸이 안 보인 기록 ${lostFrames}장`;
+  $('actual').value = ''; $('memo').value = '';
+  show('done');
+});
+
+const SCN = { '1': '큰절 21배', '3': '절 아닌 동작 세트', '4': '쉬기 시험 10배', '5a': '폰 가깝게 10배', '5b': '폰 멀게 10배' };
+function buildFile() {
+  const d = new Date(), pad = x => String(x).padStart(2, '0');
+  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+  const data = {
+    버전: VERSION, 시나리오: SCN[opt.scn], 배치: opt.place === 'front' ? '정면' : '측면',
+    실제횟수: $('actual').value === '' ? null : +$('actual').value, 메모: $('memo').value,
+    날짜: d.toISOString(), 기기: navigator.userAgent, 엔진: window.sbEngine,
+    화면: { 너비: video.videoWidth, 높이: video.videoHeight },
+    점순서: PT_NAMES, 칸설명: '각 줄 = [초, 점마다 (x, y, 보임정도, 3D x, 3D y, 3D z)]. 몸이 안 보이면 [초]만',
+    기록: frames
+  };
+  const name = `rec-${opt.scn}-${opt.place}-${stamp}.json`;
+  return new File([JSON.stringify(data)], name, { type: 'application/json' });
+}
+$('saveBtn').addEventListener('click', () => {
+  const f = buildFile(), a = document.createElement('a');
+  a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+  $('saveBtn').textContent = '저장했어요 ✓ (' + f.name + ')';
+});
+$('shareBtn').addEventListener('click', async () => {
+  const f = buildFile();
+  try {
+    if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f], title: f.name });
+    else alert('이 브라우저는 파일 공유가 안 돼요. "녹화 파일 저장"을 눌러 주세요.');
+  } catch (e) {}
+});
+$('againBtn').addEventListener('click', () => { $('saveBtn').textContent = '녹화 파일 저장'; mode = 'idle'; show('home'); $('goBtn').textContent = '카메라 켜기'; });
+</script>
+</body>
+</html>
