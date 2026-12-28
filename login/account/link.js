@@ -8207,9 +8207,18 @@ function wa({ url: e, key: t, home: n }) {
 			return t;
 		},
 		async lamps() {
-			let { data: e, error: t } = await r.from("offerings").select("id,region,seat,name,wish,open,checked,animal,price,starts,ends,pray,hidden_at,name_hidden").is("down_at", null).order("starts").limit(300);
+			let { data: e, error: t } = await r.from("offerings").select("id,region,seat,name,wish,open,checked,animal,price,starts,ends,pray,hidden_at,name_hidden").eq("state", "lit").is("down_at", null).order("starts").limit(300);
 			if (t) throw t;
 			return e;
+		},
+		async pay(e) {
+			let { data: t, error: n } = await r.functions.invoke("pay", { body: e });
+			if (n) {
+				let e = await n.context?.json?.().catch(() => null);
+				if (e?.state) return e;
+				throw n;
+			}
+			return t;
 		},
 		async logout() {
 			let { error: e } = await r.auth.signOut({ scope: "local" });
