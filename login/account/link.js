@@ -8207,7 +8207,7 @@ function wa({ url: e, key: t, home: n }) {
 			return t;
 		},
 		async lamps() {
-			let { data: e, error: t } = await r.from("offerings").select("id,region,seat,name,wish,open,checked,animal,price,starts,ends,pray").is("down_at", null).order("starts").limit(300);
+			let { data: e, error: t } = await r.from("offerings").select("id,region,seat,name,wish,open,checked,animal,price,starts,ends,pray,hidden_at,name_hidden").is("down_at", null).order("starts").limit(300);
 			if (t) throw t;
 			return e;
 		},
