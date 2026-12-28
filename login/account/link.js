@@ -8224,6 +8224,16 @@ function wa({ url: e, key: t, home: n }) {
 			}
 			return t;
 		},
+		async pushKey() {
+			let n = await fetch(e + "/functions/v1/push", { headers: { apikey: t } }), r = await n.json();
+			if (!r.key) throw Error("알림 열쇠 " + n.status);
+			return r.key;
+		},
+		async pushTry() {
+			let { data: e, error: t } = await r.functions.invoke("push", { body: { act: "try" } });
+			if (t) throw t;
+			return e.state;
+		},
 		async leave() {
 			let { data: e, error: t } = await r.functions.invoke("kakao", { body: { act: "leave" } });
 			if (t) throw t;
