@@ -8206,7 +8206,7 @@ function wa({ url: e, key: t, home: n }) {
 			return n;
 		},
 		async me(e) {
-			let { data: t, error: n } = await r.from("profiles").select("name,sex,age,notice,ads,created_at").eq("id", e).maybeSingle();
+			let { data: t, error: n } = await r.from("profiles").select("name,sex,age,notice,ads,created_at,away_at").eq("id", e).maybeSingle();
 			if (n) throw n;
 			return t;
 		},
@@ -8223,6 +8223,11 @@ function wa({ url: e, key: t, home: n }) {
 				throw n;
 			}
 			return t;
+		},
+		async leave() {
+			let { data: e, error: t } = await r.functions.invoke("kakao", { body: { act: "leave" } });
+			if (t) throw t;
+			return e;
 		},
 		async logout() {
 			let { error: e } = await r.auth.signOut({ scope: "local" });
