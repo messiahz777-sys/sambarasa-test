@@ -8196,6 +8196,10 @@ function wa({ url: e, key: t, home: n }) {
 			if (t) throw t;
 			await new Promise((e) => setTimeout(e, 8e3));
 		},
+		async google() {
+			let n = await fetch(e + "/auth/v1/settings", { headers: { apikey: t } });
+			return n.ok && !!(await n.json()).external?.google;
+		},
 		async call(e, t) {
 			let { data: n, error: i } = await r.rpc(e, t);
 			if (i) throw i;
