@@ -8206,7 +8206,7 @@ function wa({ url: e, key: t, home: n }) {
 			return n;
 		},
 		async me(e) {
-			let { data: t, error: n } = await r.from("profiles").select("name,sex,age,notice,ads,created_at,away_at").eq("id", e).maybeSingle();
+			let { data: t, error: n } = await r.from("profiles").select("name,sex,age,notice,ads,created_at,away_at,policy").eq("id", e).maybeSingle();
 			if (n) throw n;
 			return t;
 		},
